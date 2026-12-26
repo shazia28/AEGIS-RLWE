@@ -4,7 +4,26 @@ This document states the game-hopping security reduction for **AEGIS-RLWE** (*Au
 
 ---
 
-## 1. Security Goal & Assumptions
+## 1. Proof of Correctness
+
+### 1.1 PUF Recovery and Outer MAC Correctness
+At enrollment (`puf_enroll`), each bit of the 256-bit `secret_bits` is encoded via Repetition(7,1) (`0x00` or `0x7F` in the 7 LSBs of byte $i$) and masked as $\text{helper}[i] = \text{raw\_sram}[i] \oplus \text{cw}[i]$. At wake-up (`puf_recover`), whenever every 7-bit block of `noisy_sram` experiences at most 3 bit flips relative to enrollment, majority-vote decoding ($\mathrm{popcount}_7(\text{noisy\_sram}[i] \oplus \text{helper}[i]) \ge 4$) reconstructs the exact `secret_bits` and therefore the exact 32-byte `root_s = SHAKE-256("PUF_ROOT" || secret_bits)`. Because `derive_epoch_keys` is deterministic (`SHAKE-128`), the Sensor and Gateway derive identical `(s_i, e_i, K_tag)` for every monotonic counter `ctr`, so `wc_verify` returns `1` for every unmodified packet.
+
+### 1.2 Ring-LWE Decryption Correctness and Noise Bound
+Let $b = a s_i + e_i \pmod{x^{512}+1, q}$ with $q = 3329$. After encryption and $(d_u = 10, d_v = 5)$ compression/decompression, the receiver holds:
+$$u = a r + e_1 + \Delta_u, \qquad v = b r + e_2 + \left\lfloor \frac{q+1}{2} \right\rfloor m + \Delta_v$$
+where $\Delta_u, \Delta_v$ are the rounding errors with $|\Delta_u| \le \frac{q}{2^{d_u+1}} \approx 1.63$ and $|\Delta_v| \le \frac{q}{2^{d_v+1}} \approx 52.0$. Computing $d = v - u s_i \pmod{x^{512}+1, q}$ cancels the $a s_i r$ cross-term identically:
+$$d = \left\lfloor \frac{q+1}{2} \right\rfloor m + \underbrace{(e_i r - e_1 s_i + e_2 - \Delta_u s_i + \Delta_v)}_{\text{total noise } E} \pmod q$$
+Threshold decoding ($m_j = 1$ iff $q/4 < d_j < 3q/4$) recovers bit $m_j$ with zero error whenever $|E_j| < q/4 = 832.25$. Since $s_i, e_i, r, e_1, e_2 \leftarrow \mathrm{CBD}_2$ have variance $\sigma^2 = \eta / 2 = 1$:
+- $\mathrm{Var}((e_i r - e_1 s_i)_j) = 2n\sigma^4 = 1024$, $\quad \mathrm{Var}((e_2)_j) = 1$
+- $\mathrm{Var}((\Delta_u s_i)_j) \approx n \cdot \frac{(q/2^{11})^2}{3} \cdot 1 \approx 453$, $\quad \mathrm{Var}((\Delta_v)_j) \approx \frac{(q/2^6)^2}{3} \approx 902$
+- Total per-coefficient noise standard deviation: $\sigma_E \approx \sqrt{1024 + 1 + 453 + 902} \approx 48.8$.
+
+Thus the decoding margin $q/4 = 832.25$ exceeds **$17\,\sigma_E$**, yielding negligible decryption failure probability $\delta \ll 2^{-100}$ (matching our observed `0 / 1,100` decryption errors across all host and ESP32-D0WD-V3 runs).
+
+---
+
+## 2. Security Goal & Assumptions
 
 An adversary $\mathcal{A}$ interacts with an enrolled ESP32 sensor and Gateway over an untrusted network across $C$ epochs (`ctr = 1..C`). $\mathcal{A}$ sees all public keys `pk = (seed_a, b)`, all authenticated packets `(ID || ctr || u || v || tag)`, may inject up to $2^{17}$ forged packets per epoch, may read the sensor's non-volatile flash (`helper`, `slot_a`, `slot_b`), and may cut power at arbitrary points. $\mathcal{A}$ does **not** hold the Gateway's copy of `root_s`.
 
@@ -16,7 +35,7 @@ An adversary $\mathcal{A}$ interacts with an enrolled ESP32 sensor and Gateway o
 
 ---
 
-## 2. Game-Hopping Sequence ($G_0 \to G_4$)
+## 3. Game-Hopping Sequence ($G_0 \to G_4$)
 
 | Game | Change from Previous Game | Distinguishing Bound | Enforced In Code |
 | :--- | :--- | :--- | :--- |
@@ -30,7 +49,7 @@ In **$G_4$**, the ciphertext `(u, v)` is uniformly random and completely indepen
 
 ---
 
-## 3. Concrete Advantage Bound
+## 4. Concrete Advantage Bound
 
 Summing all hops from $G_0$ to $G_4$ yields the total IND-CCA-like distinguishing advantage (under the pre-enrolled Gateway threat model without FO):
 
@@ -43,6 +62,6 @@ For our compressed wire packet ($972$ authenticated bytes $\implies L = \lceil 9
 
 ---
 
-## 4. Scope Limitation (No FO Transform)
+## 5. Scope Limitation (No FO Transform)
 
 Because `rlwe_dec` does not run a Fujisaki–Okamoto re-encryption check, Hop $G_2 \to G_3$ requires `root_s` (and thus `K_tag`) to remain secret from $\mathcal{A}$. If `root_s` is compromised at the Gateway, $\mathcal{A}$ can forge valid outer tags and submit crafted ciphertexts directly to `rlwe_dec`. Adding an implicit-rejection FO transform (`SHAKE-256`) closes that case at the cost of re-running `rlwe_enc` inside `rlwe_dec` (`3.44 ms` $\to$ `~16.6 ms` on ESP32-D0WD-V3).
