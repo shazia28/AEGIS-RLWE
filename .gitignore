@@ -1,0 +1,9 @@
+*.o
+rlwe-puf-auth-Daemon/rlwe-puf-bench
+rlwe-puf-auth-Daemon/gateway
+rlwe-puf-auth-Daemon/sensor
+rlwe-puf-auth-Daemon/attacker
+rlwe-puf-auth-Daemon/test_attacks
+build/
+.DS_Store
+docs/AEGIS_RLWE_PAPER.md
