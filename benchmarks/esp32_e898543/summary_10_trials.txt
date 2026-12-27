@@ -1,0 +1,10 @@
+=== 10-TRIAL SUMMARY (commit e898543, ESP32-D0WD-V3 @ 240 MHz) ===
+Completed trials : 10 / 10
+(A) Ungated cyc  : mean=825588128.20, sd=41388.59, min=825546749, max=825654076
+(B) wc_only cyc  : mean=123444902.80, sd=100977.15, min=123362730, max=123668448
+(C) FullGate cyc : mean=1130691.10, sd=828.43, min=1130034, max=1132660
+wc_only % saved  : mean=85.06, sd=0.05, min=85.0, max=85.1
+FullGate % saved : mean=99.86, sd=0.00, min=99.86, max=99.86
+KeyGen (ms)      : mean=5.91, sd=0.00, min=5.91, max=5.91
+Enc (ms)         : mean=13.15, sd=0.00, min=13.15, max=13.15
+Dec (ms)         : mean=3.44, sd=0.00, min=3.44, max=3.44

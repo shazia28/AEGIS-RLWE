@@ -1,0 +1,35 @@
+ets Jul 29 2019 12:21:46
+
+rst:0x1 (POWERON_RESET),boot:0x13 (SPI_FAST_FLASH_BOOT)
+configsip: 0, SPIWP:0xee
+clk_drv:0x00,q_drv:0x00,d_drv:0x00,cs0_drv:0x00,hd_drv:0x00,wp_drv:0x00
+mode:DIO, clock div:1
+load:0x3fff0040,len:4868
+load:0x40078000,len:16516
+load:0x40080400,len:3580
+entry 0x400805b4
+�
+=== rlwe-puf-auth-Daemon on ESP32-D0WD-V3 ===
+CPU: 240 MHz | Free Heap: 300852 B | Params: n=512, q=3329, eta=2, pk=800 B, ct=960 B, tag=24 B
+[PUF]   RTC_NOINIT SRAM sample: 54 55 23 EF 23 1E AE 87 ...
+
+[TEST 1: Correctness & Non-Reuse]
+  Packets verified & decrypted : 1000 / 1000 (PASS)
+  Simulated crashes & reboots  : 9 (5% SRAM noise FE.Rep)
+  Final NVS dual-slot counter  : max=1009 (slotA=1009, slotB=1008)
+  Repeated K_tag occurrences   : 0 (PASS)
+  Avg cycles @ 240 MHz         : KeyGen=1417921, Enc=3156708, Dec=825592
+  Avg latency @ 240 MHz        : KeyGen=5.91 ms, Enc=13.15 ms, Dec=3.44 ms
+  Total time for 1000 packets  : 26720.35 ms (26.72 ms/pkt)
+
+[TEST 2: Flooding Benchmark (1000 forged packets, 972 B each, ESP32 @ 240 MHz)]
+  (A) Ungated RLWE Dec       :  825559677 cycles ( 825559 cyc/pkt) | 3439.83 ms
+  (B) wc_verify Gate Only    :  123362730 cycles ( 123362 cyc/pkt) | 514.01 ms | 6.7x faster (85.1% saved)
+  (C) GW Bucket + wc_verify  :    1130034 cycles (   1130 cyc/pkt) | 4.71 ms | 730.6x faster (99.86% saved)
+      -> 8 checked by wc_verify, 992 dropped at GW bucket (0 NTT/RLWE ops)
+  Forged packets rejected    : 1000 / 1000 (PASS)
+  Post-flood genuine decrypt : PASS (non-destructive key survival)
+  MAX_FAIL_CAP (2^17) lockout: PASS (re-enroll triggered)
+
+=== OVERALL ON ESP32-D0WD-V3: ALL TESTS PASSED | Free Heap: 300588 B ===
+=== BENCH_DONE ===
