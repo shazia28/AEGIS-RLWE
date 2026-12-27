@@ -16,7 +16,7 @@ Ring-LWE authenticated encryption written from scratch in C11: **Ring-LWE** over
 > 2. **Fuzzy Extractor entropy vs. helper size.** Repetition(7,1) over `256 B` of SRAM corrects up to 3 bit flips per 7-bit block in 20 lines of constant-time C, but stores `256 B` of helper data. How much helper size and min-entropy margin does a compact BCH or Reed–Muller code recover across temperature/voltage drift on ESP32 silicon?
 > 3. **Optional FO transform.** If `root_s` ever leaks at the Gateway, an attacker could forge `K_tag` and submit crafted ciphertexts to `rlwe_dec`. Is implicit-rejection FO worth the ~4.8× ESP32 decryption cost for your deployment, or is hardware-backed Gateway key isolation preferable?
 
-**[Game-Hopping Security Proof (`docs/PROOF.md`)](docs/PROOF.md)** · **[Attack Test Suite (`tests/test_attacks.c`)](rlwe-puf-auth-Daemon/tests/test_attacks.c)**
+**[Game-Hopping Security Proof (`docs/PROOF.md`)](docs/PROOF.md)** · **[Attack Test Suite (`tests/test_attacks.c`)](rlwe-puf-auth-Daemon/tests/test_attacks.c)** · **[10-Trial ESP32 Logs (`benchmarks/esp32_e898543/`)](benchmarks/esp32_e898543/)** · **[DFR & Core-SVP Estimator (`tools/estimate_params.py`)](rlwe-puf-auth-Daemon/tools/estimate_params.py)**
 
 ---
 
@@ -129,7 +129,8 @@ arduino-cli upload -p /dev/ttyUSB0 --fqbn esp32:esp32:esp32 rlwe-puf-auth-Daemon
 | **Game-hopping security reduction ($G_0 \to G_4$)** | Full written reduction from Real Game ($G_0$) through PUF/FE ($G_1$), SHAKE-128 KDF ($G_2$), 3-lane Wegman–Carter outer gate ($G_3$, $\le 2^{-141.6}$ per epoch), to decisional Ring-LWE ($G_4$) | [`docs/PROOF.md`](docs/PROOF.md) |
 | **1,000-packet correctness & crash non-reuse (Host)** | `1,000 / 1,000` PASS across `9` simulated crashes (5% SRAM noise); `0` repeated `K_tag`s; `0.206 ms/pkt` | `make -C rlwe-puf-auth-Daemon run` |
 | **1,000-packet correctness & crash non-reuse (ESP32-D0WD-V3)** | `1,000 / 1,000` PASS using real `RTC_NOINIT_ATTR` SRAM (`54 55 23 AF ...`), `9` crashes, `0` repeated `K_tag`s; KeyGen `5.91 ms`, Enc `13.15 ms`, Dec `3.44 ms` | Flash `esp32_bench/esp32_bench.ino` |
-| **1,000-packet forged flood (ESP32-D0WD-V3 @ 240 MHz)** | `1,000 / 1,000` rejected; `wc_verify` saves **85.1%** cycles (`6.7×`), GW bucket + `wc_verify` saves **99.86%** (`730.6×`, `0` NTT ops); genuine packet survives | Flash `esp32_bench/esp32_bench.ino` |
+| **1,000-packet forged flood (ESP32-D0WD-V3 @ 240 MHz, 10 trials)** | `1,000 / 1,000` rejected across 10 hardware-reset trials on `e898543`; `wc_verify` saves **`85.05% ± 0.05%`** (`6.7×`), GW bucket + `wc_verify` saves **`99.86% ± 0.00%`** (`730.2×`, `0` NTT ops); genuine packet survives | [`benchmarks/esp32_e898543/`](benchmarks/esp32_e898543/) |
+| **Exact discrete DFR & Core-SVP security estimator** | `n=512, eta=2`: `111.5 / 101.2` bits, DFR `< 2^-240`; `n=512, eta=3` (Level 1): `118.6 / 107.6` bits, DFR `2^-139.9`; `n=1024, eta=2` (Level 5): `255.2 / 231.6` bits, DFR `2^-143.3` | `python3 rlwe-puf-auth-Daemon/tools/estimate_params.py` |
 | **Lifetime failure cap (`2^17 = 131,072`)** | Lockout (`RL_LOCKED_OUT`) and `needs_reenroll = 1` triggered accurately | `make -C rlwe-puf-auth-Daemon run` |
 | **Live 3-terminal UDP isolation (Gateway + Sensor + Attacker)** | `5 / 5` sensor packets decrypted cleanly while `1,000` forged packets were absorbed (`8` rejected by `wc_verify`, `983` throttled at GW bucket, `0` NTT ops) | Run `./gateway`, `./sensor`, `./attacker` |
 
