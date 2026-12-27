@@ -21,6 +21,17 @@ Threshold decoding ($m_j = 1$ iff $q/4 < d_j < 3q/4$) recovers bit $m_j$ with ze
 
 Thus the decoding margin $q/4 = 832.25$ exceeds **$17\,\sigma_E$**, yielding negligible decryption failure probability $\delta \ll 2^{-100}$ (matching our observed `0 / 1,100` decryption errors across all host and ESP32-D0WD-V3 runs).
 
+### 1.3 Exact Discrete DFR & Core-SVP Parameter Table (`tools/estimate_params.py`)
+Computed via 80-digit exact discrete PMF convolution (`mpmath`, no Gaussian approximation) and the standard ADPS/Kyber Core-SVP Primal-uSVP model (`0.292·β` classical, `0.265·β` quantum; to be cross-checked with Albrecht's SageMath `lattice-estimator` for Dual/Hybrid attacks):
+
+| Configuration ($q = 3329$) | BKZ $\beta$ | Core-SVP (Classical / Quantum) | Exact $\sigma_E$ | Exact Packet DFR ($\delta$) | NIST PQC Level |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Current (`n=512, eta=2, du=10, dv=5`)** | `382` | `111.5 / 101.2` bits | `48.99` | `< 2^-240` | ~7 bits below Level 1 |
+| **Level-1 (`n=512, eta=3, du=10, dv=5`)** | `406` | **`118.6 / 107.6` bits** | `62.59` | **`2^-139.9`** | **NIST Level 1** (ML-KEM-512 match) |
+| **Level-5 (`n=1024, eta=2, du=10, dv=5`)** | `874` | **`255.2 / 231.6` bits** | `62.43` | **`2^-143.3`** | **NIST Level 5** (ML-KEM-1024 match) |
+
+*(Note: Bumping `eta = 2` $\to$ `eta = 3` at `n = 512, du = 10, dv = 5` reaches exact ML-KEM-512 Core-SVP NIST Level 1 with DFR $2^{-139.9}$ at the identical `800 B` public key and `960 B` ciphertext size.)*
+
 ---
 
 ## 2. Security Goal & Assumptions
