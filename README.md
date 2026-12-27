@@ -35,7 +35,7 @@ flowchart LR
     S0["ESP32 SRAM (256 B)"] -->|"FE.Gen (once)"| NVS["ESP32 Flash: helper (256 B) + ctr=(0,0)"]
     S1["Noisy SRAM + helper"] -->|"FE.Rep (wake-up)"| CTR["Dual-Slot ctr = max(A,B)+1"]
     CTR -->|"SHAKE-128"| KDF["s_i, e_i, K_tag (wipe root_s)"]
-    KDF -->|"NTT Enc + du=10,dv=5 + WC Tag"| WIRE["Wire Packet: ID || ctr || u || v || tag (996 B)"]
+    KDF -->|"NTT Enc + du=10,dv=5 + WC Tag"| WIRE["Wire Packet: ID || ver || dir || epoch || ctr || u || v || tag (1,000 B)"]
     WIRE --> TB["GW Per-Source Token Bucket"]
     TB -->|"Throttled (0 MAC, 0 NTT)"| D1["Drop"]
     TB -->|"Allowed"| WC["wc_verify + 2^17 Cap"]
