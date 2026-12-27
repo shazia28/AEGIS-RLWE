@@ -29,10 +29,14 @@
 #define RLWE_CT_RAW_BYTES   (2 * RLWE_POLY12_BYTES) /* 1536 B unrounded (12-bit packed u, v) */
 #define RLWE_CT_COMP_BYTES  (((RLWE_N * RLWE_DU) + (RLWE_N * RLWE_DV)) / 8) /* 960 B rounded */
 
-/* Packet header layout: authenticated payload = (ID || ctr || u || v) */
+/* Packet header layout: authenticated payload = (ID || ver || dir || epoch || ctr || u || v) */
 #define PKT_ID_BYTES        8
+#define PKT_VERSION         0x01U
+#define PKT_DIR_S2G         0x01U   /* Sensor -> Gateway */
+#define PKT_DIR_G2S         0x02U   /* Gateway -> Sensor */
+#define PKT_META_BYTES      4       /* version (1B) || direction (1B) || epoch_id_le (2B) */
 #define PKT_CTR_BYTES       4
-#define PKT_HDR_BYTES       (PKT_ID_BYTES + PKT_CTR_BYTES)
+#define PKT_HDR_BYTES       (PKT_ID_BYTES + PKT_META_BYTES + PKT_CTR_BYTES) /* 16 B */
 
 /* Wegman-Carter 3-lane MAC over GF(2^61 - 1) (matches ModulIsing v5) */
 #define WC_LANES        3

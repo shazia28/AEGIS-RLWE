@@ -121,8 +121,8 @@ int main(void) {
             const data_pkt_t *dp = (const data_pkt_t *)rxbuf;
             gw_token_bucket_t *b = get_source_bucket(src_id, now);
 
-            /* 1. Gateway per-source token bucket BEFORE touching sensor state or KDF */
-            if (!gw_bucket_consume(b, now)) {
+            /* 1. Non-debiting transport-peer bucket check (keyed by L3/transport peer, never device_id) */
+            if (!gw_bucket_allow(b, now)) {
                 throttle_cnt++;
                 if (throttle_cnt <= 3 || (throttle_cnt % 250U) == 0U) {
                     printf("[GATEWAY] THROTTLED src_port=%u (total throttled=%u, 0 MAC / 0 NTT ops)\n",
@@ -132,15 +132,22 @@ int main(void) {
                 continue;
             }
 
-            /* 2. Check epoch failure cap (2^17) */
+            /* 2. Check epoch failure cap (2^17) and protocol version/direction */
             if (rate_limit_check(&dev_st) != RL_ALLOW) {
                 printf("[GATEWAY] LOCKED_OUT (fail_count=%u) -> re-enrollment required!\n",
                        dev_st.fail_count);
                 fflush(stdout);
                 continue;
             }
+            if (dp->version != PKT_VERSION || dp->direction != PKT_DIR_S2G) {
+                gw_bucket_penalize(b, now);
+                rate_limit_record_fail(&dev_st);
+                fail_cnt++;
+                continue;
+            }
 
-            /* 3. Derive epoch (s_i, K_tag) for claimed ctr and verify outer WC tag */
+            /* 3. Derive epoch (s_i, K_tag) for claimed ctr and verify outer WC tag over
+             *    (device_id || version || direction || epoch_id_le || ctr_le || ct_wire) */
             uint32_t ctr = dp->ctr_le;
             poly s_i, e_i;
             uint8_t k_tag[WC_LANE_KEY];
@@ -148,9 +155,10 @@ int main(void) {
             rlwe_wipe(&e_i, sizeof(e_i));
 
             const uint8_t *auth_body = dp->device_id;
-            size_t auth_len = PKT_ID_BYTES + PKT_CTR_BYTES + RLWE_CT_COMP_BYTES;
+            size_t auth_len = PKT_HDR_BYTES + RLWE_CT_COMP_BYTES;
 
             if (!wc_verify(auth_body, auth_len, k_tag, dp->tag)) {
+                gw_bucket_penalize(b, now); /* Debit token ONLY on failed verification */
                 rl_status_t st = rate_limit_record_fail(&dev_st);
                 fail_cnt++;
                 printf("[GATEWAY] AUTH_FAIL src_port=%u ctr=%u (fail_count=%u/%u, status=%d, 0 NTT ops)\n",

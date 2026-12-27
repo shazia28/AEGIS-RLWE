@@ -34,10 +34,14 @@ static void rand_bytes(uint8_t *buf, size_t len) {
 static size_t build_pkt(uint8_t *out, const uint8_t dev_id[PKT_ID_BYTES],
                         uint32_t ctr, const uint8_t *ct_wire, size_t ct_len) {
     memcpy(out, dev_id, PKT_ID_BYTES);
-    out[PKT_ID_BYTES + 0] = (uint8_t)(ctr & 0xFFU);
-    out[PKT_ID_BYTES + 1] = (uint8_t)((ctr >> 8) & 0xFFU);
-    out[PKT_ID_BYTES + 2] = (uint8_t)((ctr >> 16) & 0xFFU);
-    out[PKT_ID_BYTES + 3] = (uint8_t)((ctr >> 24) & 0xFFU);
+    out[PKT_ID_BYTES + 0] = (uint8_t)PKT_VERSION;
+    out[PKT_ID_BYTES + 1] = (uint8_t)PKT_DIR_S2G;
+    out[PKT_ID_BYTES + 2] = 0x01U; /* epoch_id_le low */
+    out[PKT_ID_BYTES + 3] = 0x00U; /* epoch_id_le high */
+    out[PKT_ID_BYTES + 4] = (uint8_t)(ctr & 0xFFU);
+    out[PKT_ID_BYTES + 5] = (uint8_t)((ctr >> 8) & 0xFFU);
+    out[PKT_ID_BYTES + 6] = (uint8_t)((ctr >> 16) & 0xFFU);
+    out[PKT_ID_BYTES + 7] = (uint8_t)((ctr >> 24) & 0xFFU);
     memcpy(out + PKT_HDR_BYTES, ct_wire, ct_len);
     return PKT_HDR_BYTES + ct_len;
 }
@@ -141,9 +145,9 @@ int main(void) {
         uint8_t mut[PKT_HDR_BYTES + RLWE_CT_COMP_BYTES];
         memcpy(mut, pkt, pkt_len);
         for (size_t b = 0; b < PKT_CTR_BYTES * 8; b++) {
-            mut[PKT_ID_BYTES + (b >> 3)] ^= (uint8_t)(1U << (b & 7U));
+            mut[PKT_ID_BYTES + PKT_META_BYTES + (b >> 3)] ^= (uint8_t)(1U << (b & 7U));
             if (wc_verify(mut, pkt_len, k_tag, tag)) accepted++;
-            mut[PKT_ID_BYTES + (b >> 3)] ^= (uint8_t)(1U << (b & 7U));
+            mut[PKT_ID_BYTES + PKT_META_BYTES + (b >> 3)] ^= (uint8_t)(1U << (b & 7U));
         }
         report("Single-bit flip in ctr header (32/32 rejected)", accepted == 0);
     }
@@ -355,7 +359,37 @@ int main(void) {
         report("Lifetime cap (2^17) locks epoch & triggers re-enrollment", ok);
     }
 
-    /* 20. Volatile memory zeroization (rlwe_wipe) verification */
+    /* 21. Single-bit flip in version, direction, and epoch_id metadata (all 32 bits) */
+    {
+        int accepted = 0;
+        uint8_t mut[PKT_HDR_BYTES + RLWE_CT_COMP_BYTES];
+        memcpy(mut, pkt, pkt_len);
+        for (size_t b = 0; b < PKT_META_BYTES * 8; b++) {
+            mut[PKT_ID_BYTES + (b >> 3)] ^= (uint8_t)(1U << (b & 7U));
+            if (wc_verify(mut, pkt_len, k_tag, tag)) accepted++;
+            mut[PKT_ID_BYTES + (b >> 3)] ^= (uint8_t)(1U << (b & 7U));
+        }
+        report("Single-bit flip in version/direction/epoch_id (32/32 rejected)", accepted == 0);
+    }
+
+    /* 22. Valid packets never debit the gateway token bucket (50 genuine pkts at t=0 -> 0 throttled) */
+    {
+        device_state dst;
+        gw_token_bucket_t gw;
+        device_state_init(&dst, dev_id);
+        gw_bucket_init(&gw, 0x0001U, 50.0);
+        int all_allowed = 1;
+        for (int i = 0; i < 50; i++) {
+            if (outer_gate_check(&gw, &dst, 50.0, pkt, pkt_len, k_tag, tag) != RL_ALLOW) {
+                all_allowed = 0;
+                break;
+            }
+        }
+        report("Valid packets never debit GW token bucket (50/50 allowed at t=0)",
+               all_allowed && gw.tokens == (double)RL_FAIL_BURST);
+    }
+
+    /* 23. Volatile memory zeroization (rlwe_wipe) verification */
     {
         rlwe_wipe(root_s, sizeof(root_s));
         rlwe_wipe(&s_i, sizeof(s_i));

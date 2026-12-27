@@ -26,10 +26,14 @@ static inline uint32_t read_cycles32(void) {
 static size_t build_auth_packet(uint8_t *out, const uint8_t dev_id[PKT_ID_BYTES],
                                 uint32_t ctr, const uint8_t *ct_wire, size_t ct_len) {
     memcpy(out, dev_id, PKT_ID_BYTES);
-    out[PKT_ID_BYTES + 0] = (uint8_t)(ctr & 0xFFU);
-    out[PKT_ID_BYTES + 1] = (uint8_t)((ctr >> 8) & 0xFFU);
-    out[PKT_ID_BYTES + 2] = (uint8_t)((ctr >> 16) & 0xFFU);
-    out[PKT_ID_BYTES + 3] = (uint8_t)((ctr >> 24) & 0xFFU);
+    out[PKT_ID_BYTES + 0] = (uint8_t)PKT_VERSION;
+    out[PKT_ID_BYTES + 1] = (uint8_t)PKT_DIR_S2G;
+    out[PKT_ID_BYTES + 2] = 0x01U; /* epoch_id_le low */
+    out[PKT_ID_BYTES + 3] = 0x00U; /* epoch_id_le high */
+    out[PKT_ID_BYTES + 4] = (uint8_t)(ctr & 0xFFU);
+    out[PKT_ID_BYTES + 5] = (uint8_t)((ctr >> 8) & 0xFFU);
+    out[PKT_ID_BYTES + 6] = (uint8_t)((ctr >> 16) & 0xFFU);
+    out[PKT_ID_BYTES + 7] = (uint8_t)((ctr >> 24) & 0xFFU);
     memcpy(out + PKT_HDR_BYTES, ct_wire, ct_len);
     return PKT_HDR_BYTES + ct_len;
 }

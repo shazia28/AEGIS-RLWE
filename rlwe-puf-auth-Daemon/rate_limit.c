@@ -21,7 +21,7 @@ void gw_bucket_init(gw_token_bucket_t *b, uint32_t src_id, double now_sec) {
     b->refill_rate = RL_FAIL_RATE;
 }
 
-int gw_bucket_consume(gw_token_bucket_t *b, double now_sec) {
+static void gw_bucket_refill(gw_token_bucket_t *b, double now_sec) {
     if (now_sec > b->last_refill_sec) {
         double elapsed = now_sec - b->last_refill_sec;
         b->tokens += elapsed * b->refill_rate;
@@ -30,8 +30,25 @@ int gw_bucket_consume(gw_token_bucket_t *b, double now_sec) {
         }
         b->last_refill_sec = now_sec;
     }
-    if (b->tokens < 1.0) {
-        return 0; /* Throttled at gateway; sensor untouched */
+}
+
+int gw_bucket_allow(gw_token_bucket_t *b, double now_sec) {
+    gw_bucket_refill(b, now_sec);
+    return (b->tokens >= 1.0) ? 1 : 0;
+}
+
+void gw_bucket_penalize(gw_token_bucket_t *b, double now_sec) {
+    gw_bucket_refill(b, now_sec);
+    if (b->tokens >= 1.0) {
+        b->tokens -= 1.0;
+    } else {
+        b->tokens = 0.0;
+    }
+}
+
+int gw_bucket_consume(gw_token_bucket_t *b, double now_sec) {
+    if (!gw_bucket_allow(b, now_sec)) {
+        return 0;
     }
     b->tokens -= 1.0;
     return 1;
@@ -59,8 +76,8 @@ rl_status_t rate_limit_record_fail(device_state *st) {
 rl_status_t outer_gate_check(gw_token_bucket_t *gw, device_state *st, double now_sec,
                              const uint8_t *pkt, size_t pkt_len,
                              const uint8_t *K_tag, const uint8_t *tag_rx) {
-    /* 1. Gateway token bucket absorbs floods before touching sensor state */
-    if (gw && !gw_bucket_consume(gw, now_sec)) {
+    /* 1. Non-debiting transport-peer bucket check (genuine traffic never drains burst) */
+    if (gw && !gw_bucket_allow(gw, now_sec)) {
         return RL_THROTTLED;
     }
 
@@ -69,8 +86,11 @@ rl_status_t outer_gate_check(gw_token_bucket_t *gw, device_state *st, double now
         return RL_LOCKED_OUT;
     }
 
-    /* 3. Constant-time 3-lane Wegman-Carter MAC check over (ID || ctr || u || v) */
+    /* 3. Constant-time 3-lane Wegman-Carter MAC check over (ID||ver||dir||epoch||ctr||u||v) */
     if (!wc_verify(pkt, pkt_len, K_tag, tag_rx)) {
+        if (gw) {
+            gw_bucket_penalize(gw, now_sec);
+        }
         return rate_limit_record_fail(st);
     }
 

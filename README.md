@@ -67,8 +67,8 @@ flowchart LR
 | Ciphertext (unrounded, 12-bit) | **`1,536 B`** | `768 B` $u$ + `768 B` $v$ |
 | Ciphertext (rounded, `du=10, dv=5`) | **`960 B`** | `640 B` $u$ + `320 B` $v$ |
 | Outer MAC tag | **`24 B`** | 3-lane Wegman–Carter over $\mathrm{GF}(2^{61}-1)$ |
-| Per-message wire packet | **`996 B`** | `(ID \|\| ctr \|\| u \|\| v \|\| tag)` — fits in **1 MTU packet** |
-| Full round-trip (`pk` + auth `ct`) | **`1,796 B`** | `800 B` + `996 B` |
+| Per-message wire packet | **`1,000 B`** | `(ID \|\| ver \|\| dir \|\| epoch \|\| ctr \|\| u \|\| v \|\| tag)` — fits in **1 MTU packet** |
+| Full round-trip (`pk` + auth `ct`) | **`1,800 B`** | `800 B` + `1,000 B` |
 | Sensor flash storage | **`264 B` public / `0 B` secret** | `256 B` PUF helper + `8 B` dual-slot counter |
 
 ---
@@ -125,7 +125,7 @@ arduino-cli upload -p /dev/ttyUSB0 --fqbn esp32:esp32:esp32 rlwe-puf-auth-Daemon
 
 | Check | Result | How to repeat it |
 | :--- | :--- | :--- |
-| **Attack, forgery, PUF-cloning, replay & zeroization suite** | **20 of 20 checks pass** (all 640 `u` bit flips, 320 `v` bit flips, 64 `ID` + 32 `ctr` + 192 `tag` bit flips, 10,000 random tags, truncation/extension, cross-epoch `K_tag`, replay, crash non-reuse, cloned flash, tampered helper, `seed_a` tamper, flood survival, token bucket, $2^{17}$ lockout, RAM wipe) | `make -C rlwe-puf-auth-Daemon test` |
+| **Attack, forgery, PUF-cloning, replay & zeroization suite** | **22 of 22 checks pass** (all 640 `u` bit flips, 320 `v` bit flips, 64 `ID` + 32 `ver/dir/epoch` + 32 `ctr` + 192 `tag` bit flips, 10,000 random tags, truncation/extension, cross-epoch `K_tag`, replay, crash non-reuse, cloned flash, tampered helper, `seed_a` tamper, flood survival, fail-only token bucket, $2^{17}$ lockout, RAM wipe) | `make -C rlwe-puf-auth-Daemon test` |
 | **Game-hopping security reduction ($G_0 \to G_4$)** | Full written reduction from Real Game ($G_0$) through PUF/FE ($G_1$), SHAKE-128 KDF ($G_2$), 3-lane Wegman–Carter outer gate ($G_3$, $\le 2^{-141.6}$ per epoch), to decisional Ring-LWE ($G_4$) | [`docs/PROOF.md`](docs/PROOF.md) |
 | **1,000-packet correctness & crash non-reuse (Host)** | `1,000 / 1,000` PASS across `9` simulated crashes (5% SRAM noise); `0` repeated `K_tag`s; `0.206 ms/pkt` | `make -C rlwe-puf-auth-Daemon run` |
 | **1,000-packet correctness & crash non-reuse (ESP32-D0WD-V3)** | `1,000 / 1,000` PASS using real `RTC_NOINIT_ATTR` SRAM (`54 55 23 AF ...`), `9` crashes, `0` repeated `K_tag`s; KeyGen `5.91 ms`, Enc `13.15 ms`, Dec `3.44 ms` | Flash `esp32_bench/esp32_bench.ino` |

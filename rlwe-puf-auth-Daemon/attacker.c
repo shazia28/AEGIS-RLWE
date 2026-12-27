@@ -29,6 +29,9 @@ int main(int argc, char **argv) {
     memset(&forged, 0xAB, sizeof(forged));
     forged.type = MSG_TYPE_DATA;
     memcpy(forged.device_id, "ESP32001", PKT_ID_BYTES);
+    forged.version = PKT_VERSION;
+    forged.direction = PKT_DIR_S2G;
+    forged.epoch_id_le = 1U;
 
     printf("[ATTACKER] Flooding %s:%d with %d forged RLWE packets (random tags)...\n",
            DEMO_GW_HOST, DEMO_GW_PORT, count);

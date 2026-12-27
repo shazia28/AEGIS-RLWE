@@ -96,11 +96,14 @@ int main(int argc, char **argv) {
         memset(&dp, 0, sizeof(dp));
         dp.type = MSG_TYPE_DATA;
         memcpy(dp.device_id, dev_id, PKT_ID_BYTES);
+        dp.version = PKT_VERSION;
+        dp.direction = PKT_DIR_S2G;
+        dp.epoch_id_le = 1U;
         dp.ctr_le = ctr;
         rlwe_ct_pack(dp.ct_wire, &ct);
         memcpy(dp.seed_a, seed_a, SEED_BYTES);
 
-        size_t auth_len = PKT_ID_BYTES + PKT_CTR_BYTES + RLWE_CT_COMP_BYTES;
+        size_t auth_len = PKT_HDR_BYTES + RLWE_CT_COMP_BYTES;
         wc_authenticate(k_tag, dp.device_id, auth_len, dp.tag);
         rlwe_wipe(k_tag, sizeof(k_tag));
 
