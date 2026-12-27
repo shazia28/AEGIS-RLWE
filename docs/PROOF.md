@@ -66,9 +66,9 @@ Summing all hops from $G_0$ to $G_4$ yields the total IND-CCA-like distinguishin
 
 $$\mathrm{Adv}(\mathcal{A}) \le \varepsilon_{\text{FE}} + \mathrm{Adv}^{\text{PRF}}_{\text{SHAKE-128}} + C \cdot 2^{17} \cdot 8\left(\frac{L + 2}{2^{61} - 1}\right)^3 + C \cdot \delta + 2C \cdot \mathrm{Adv}^{\text{RLWE}}_{n,q,\eta}$$
 
-For our compressed wire packet ($972$ authenticated bytes $\implies L = \lceil 972 / 7 \rceil = 139$ blocks):
-- **Single-attempt forgery bound:** $8\left(\dfrac{141}{2^{61}-1}\right)^3 \approx 2^{-158.6}$
-- **Per-epoch lifetime forgery bound ($2^{17}$ cap):** $2^{17} \cdot 2^{-158.6} = 2^{-141.6}$
+For our compressed wire packet ($976$ authenticated bytes $\implies L = \lceil 976 / 7 \rceil = 140$ blocks):
+- **Single-attempt forgery bound:** $8\left(\dfrac{142}{2^{61}-1}\right)^3 \approx 2^{-158.5}$
+- **Per-epoch lifetime forgery bound ($2^{17}$ cap):** $2^{17} \cdot 2^{-158.5} = 2^{-141.5}$
 - **Decryption failure term ($\delta$):** Verified empirically at `0 / 1,100` across random keys/messages under `du=10, dv=5`.
 
 ---
