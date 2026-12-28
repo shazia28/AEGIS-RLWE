@@ -3,8 +3,8 @@ Completed trials : 10 / 10
 (A) Ungated cyc  : mean=825588128.20, sd=41388.59, min=825546749, max=825654076
 (B) wc_only cyc  : mean=123444902.80, sd=100977.15, min=123362730, max=123668448
 (C) FullGate cyc : mean=1130691.10, sd=828.43, min=1130034, max=1132660
-wc_only % saved  : mean=85.06, sd=0.05, min=85.0, max=85.1
-FullGate % saved : mean=99.86, sd=0.00, min=99.86, max=99.86
+wc_only % saved  : mean=85.0476%, sd=0.01189 pp, min=85.0213%, max=85.0573% (computed from raw cycles)
+FullGate % saved : mean=99.8630%, sd=0.000096 pp, min=99.8628%, max=99.8631% (computed from raw cycles)
 KeyGen (ms)      : mean=5.91, sd=0.00, min=5.91, max=5.91
 Enc (ms)         : mean=13.15, sd=0.00, min=13.15, max=13.15
 Dec (ms)         : mean=3.44, sd=0.00, min=3.44, max=3.44
